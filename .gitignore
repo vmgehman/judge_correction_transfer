@@ -1,0 +1,6 @@
+one_pager/*.aux
+one_pager/*.fdb_latexmk
+one_pager/*.fls
+one_pager/*.log
+one_pager/*.out
+one_pager/*.synctex.gz

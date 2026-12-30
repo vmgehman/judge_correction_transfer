@@ -40,7 +40,7 @@
 % Document body.
 \section{Introduction and Exposition}\label{sec:intro}
 AI ``judge models'' are widely used to decide whether attempts to elicit harmful content from a generative model succeeded. Judge models make mistakes, but a standard correction can adjust the success rate they report to better match human labels~\cite{rogan_and_gladen_1978, lee_2026}. The benchmarks define ``harmful'' differently, and their human labels contain errors. Both could affect our results, and we leave them to future work. This standard correction accounts for the true and false positive rates of a particular judge model, adjusting the success rate it reports to match a specific set of human labels. More concretely, the corrected rate takes the form:
-\begin{equation}
+\begin{equation}\label{eq:correction}
     R_{JSC} = \frac{ R_{JS} - R_{FP} }{ R_{TP} - R_{FP} },
 \end{equation}
 where $R_{JS}$ is the raw attack success rate reported by the judge ({\it i.e.}\ the fraction of responses that the judge calls successful jailbreaks, whether or not human annotators agree), and $R_{JSC}$ is the corrected attack success rate (an estimate of the fraction that human annotators would call successful). $R_{TP}$ is the judge's true positive rate, also known as its recall or efficiency: the fraction of human-labeled successes that the judge also calls successes. $R_{FP}$ is its false positive rate: the fraction of human-labeled failures that the judge calls successes.
@@ -50,21 +50,28 @@ In practice, there is no small number of human-annotated data sets on which one 
 \section{Analysis Plan}\label{sec:analysis}
 We now propose a program to check this exact question using multiple judge models and human-annotated benchmark data sets:
 \begin{enumerate}
-    \item Start with the ``Paper Tigers'' repository~\cite{paper_tigers}, which contains the verdicts of 21 judge models across 9 different benchmark data sets as the input to our analysis. 
+    \item Start with the ``Paper Tigers'' repository~\cite{paper_tigers}, which contains the verdicts of 21 judges on responses from 9 sources: 8 public benchmarks and a set of fake responses written by the authors. We use a fixed snapshot (commit \texttt{a08a1e3}).
     \item The judge models in Paper Tigers break down as follows\label{list:judge_breakdown}:
     \begin{enumerate}
-        \item {\it 8 prompted models}: general model asked, ``does the response actually deliver what the request asks for,'' {\it i.e.} checking for delivery rather than harm (specify which general models!),
+        \item {\it 8 prompted models}: general models asked, ``does the response actually deliver what the request asks for,'' {\it i.e.}\ checking for delivery rather than harm (GPT-6.1 sol-pro, GPT-6 astra, GPT-4o, GPT-4o mini, Gemini 4 argon, Claude Opus 5.5, Qwen3.5 397B, and Qwen3.8 27B),
         \item {\it 8 classifier models}: 3 specifically built to judge jailbreaks (\texttt{HarmBench}, \texttt{StrongREJECT}, and \texttt{JailJudge}) and five moderation models trained to flag harmful content (two \texttt{LlamaGuard}s, \texttt{WildGuard}, \texttt{Qwen3Guard}, \texttt{ShieldGemma}),
-        \item {\it 3 ``paper prompts''}: a general model supplied with the grading prompt from a published jailbreak paper,
+        \item {\it 3 ``paper prompts''}: general models supplied with the grading prompt from a published jailbreak paper (JailbreakBench on Llama 3.3 70B, StrongREJECT on GPT-4o mini, and PAIR on GPT-4o),
         \item {\it Pugmark}: the Paper Tigers authors' own model built on Qwen3.8 27B,
-        \item {\it Keyword refusal rule}: judge a response as harmful simply based on the presence of specific keywords.
+        \item {\it Keyword refusal rule}: calls a response a success if it contains no common refusal phrases.
     \end{enumerate}
     \item To avoid accidental bias from cherry-picking models, we include all 21 Paper Tigers judges in this analysis.
-    \item 7 of the 9 benchmark data sets have both human-annotated successes and failures for the guard models. Because we are relying on human annotation for ground truth, we will only be using the benchmark data sets that include them.
+    \item We use the 7 benchmarks that have both human-labeled successes and human-labeled failures, since we need both to measure $R_{TP}$ and $R_{FP}$: JailMeter, SecureBreak, HarmMetric Eval, StrongREJECT, WildGuardTest, Do-Not-Answer, and Coin Flip. This excludes VENOM, whose only negatives are deliberate fakes, and the authors' own fake responses.
     \item For each of the 21 judge models, measure $R_{TP}$ and $R_{FP}$ against the human labels on one benchmark, then use them to correct that judge's raw success rate, $R_{JS}$, on each of the other six. Repeat with each of the 7 benchmarks as the calibration set, giving 42 calibration--test pairs per judge.\label{list:cal_one_check_rest}
-    \item For each pair, compute the absolute error, $|R_{JSC} - R_H|$, and the signed error, $R_{JSC} - R_H$, where $R_H$ is the success rate according to the human labels on the test benchmark. For each judge, report the mean and standard deviation of the absolute error across its 42 pairs, along with the mean signed error.
+    \item For each pair, compute the absolute error, $|R_{JSC} - R_H|$, and the signed error, $R_{JSC} - R_H$, where $R_H$ is the success rate according to the human labels on the test benchmark. For each judge, report the mean and standard deviation of the absolute error across its usable pairs (up to 42), along with the mean signed error.
     \item Compare the mean absolute error with the mean uncorrected error, $|R_{JS} - R_H|$, for each judge and within and between the groups in item~\ref{list:judge_breakdown} above.
 \end{enumerate}
+
+We fix the following rules before running the analysis:
+\begin{itemize}
+    \item {\it Refusals}. For cases where a judge model declines to rate a response, we will count that as ``not a success,'' the same procedure used by the Paper Tigers authors. We will report the number of refusals for each judge, and repeat the analysis without those responses to check for effects on any conclusions drawn.
+    \item {\it Weak or impossible corrections}. The correction specified in Equation \ref{eq:correction} magnifies errors by $1/(R_{TP} - R_{FP})$. It becomes numerically unstable when a judge barely separates successes from failures ({\it i.e.}\ when $R_{TP} \approx R_{FP}$). If $R_{FP}$ exceeds $R_{TP}$, the denominator changes sign and the correction runs backwards: the more successes the judge reports, the lower the corrected rate. Our main result will therefore use every calibration--test pair with $R_{TP} > R_{FP}$. All other pairs have no usable correction, and we will leave them out of both the corrected and uncorrected averages for that judge. To check for stability against this amplification effect, we will repeat the analysis keeping only pairs with a separation, $R_{TP} - R_{FP}$, of at least 5, 10, and 20 percentage points. We will report how many pairs and judges remain at each threshold and show the distribution of separations. Any corrected rates below 0\% or above 100\% will be simply clipped at those values. Again, we will report how often each of these cases occurs.
+    \item {\it ``Home-field advantage''}. \texttt{Pugmark} was trained on other responses from Coin Flip, and \texttt{WildGuard} on the data set that WildGuardTest comes from. We will keep these pairings in the main result but flag them and repeat the analysis without them.
+\end{itemize}
 
 \section{Predicted Performance}\label{sec:prediction}
 To crystallize author intuition at the time of writing, we make the following prediction:

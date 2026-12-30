@@ -1,6 +1,6 @@
-one_pager/*.aux
-one_pager/*.fdb_latexmk
-one_pager/*.fls
-one_pager/*.log
-one_pager/*.out
-one_pager/*.synctex.gz
+analysis_plan/*.aux
+analysis_plan/*.fdb_latexmk
+analysis_plan/*.fls
+analysis_plan/*.log
+analysis_plan/*.out
+analysis_plan/*.synctex.gz

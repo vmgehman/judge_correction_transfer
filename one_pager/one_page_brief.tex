@@ -12,17 +12,16 @@
 % Image figures.
 \usepackage{graphicx}
 
-% Set up the email quoting environment.
+% Set up my prediction environment..
 \usepackage[most]{tcolorbox} % "most" includes breakable
-\usepackage{hyperref}        % for \url / mailto links
-\newtcolorbox{email}[1][]{
+\newtcolorbox{prediction}[1][]{
   breakable, colback=gray!5, colframe=gray!60,
   boxrule=0.4pt, leftrule=2pt, arc=0pt, fontupper=\small, #1
 }
 
 % Title page.
-\title{Consistent Automated Judgement\\[1ex]\large Do Corrections to Safety Judge Model Performance Calibrated on One Data Set\\Transfer to Other Measures of that Performance?}
-\author{Dr. Victor M. Gehman, Ph.D.}
+\title{Consistent Automated Judgement\\[1ex]\large Do borrowed error corrections for AI safety judges generalize to other benchmarks?}
+\author{Victor M. Gehman, Ph.D.}
 \date{\today}
 
 % Begin the document.
@@ -39,55 +38,49 @@
 % \end{abstract}
 
 % Document body.
-It is common practice in the quantitative examination of models that evaluate the efficacy of generative AI models in preventing the dissemination of harmful content (henceforth referred to as ``judge models'') to apply a correction factor to that performance to bring it into alignment with human-annotated labels in some test data set. The specific definition of ``harmful'' as applied to LLM-generated content is a particularly thorny one and outside the scope of this short article, entering into the discussion as one of several systematic effects that can impact this correction factor. This correction accounts for the true and false positive rates of the judge model, rescaling its performance to reproduce human annotated labels (more specifically, an average over a large number of them to account for human-to-human variability). More concretely, this correction factor takes the form:
+\section{Introduction and Exposition}\label{sec:intro}
+AI ``judge models'' are widely used to decide whether attempts to elicit harmful content from a generative model succeeded. Judge models make mistakes, but a standard correction can adjust the success rate they report to better match human labels~\cite{rogan_and_gladen_1978, lee_2026}. The benchmarks define ``harmful'' differently, and their human labels contain errors. Both could affect our results, and we leave them to future work. This standard correction accounts for the true and false positive rates of a particular judge model, adjusting the success rate it reports to match a specific set of human labels. More concretely, the corrected rate takes the form:
 \begin{equation}
-    A_{Corr.} = \frac{ A_{Raw} - R_{FP} }{ R_{TP} - R_{FP} },
+    R_{JSC} = \frac{ R_{JS} - R_{FP} }{ R_{TP} - R_{FP} },
 \end{equation}
-where: $A_{Corr.}$ is the corrected accuracy of the judge model, $A_{Raw}$ is the raw accuracy ({\it i.e.} what fraction of samples were correctly classified correctly, {\it e.g.} harmful or not harmful), $R_{FP}$ is the false positive rate, and $R_{TP}$ is the true positive rate (also known as the precision or the efficiency of the model---we use these three terms interchangeably).
+where $R_{JS}$ is the raw attack success rate reported by the judge ({\it i.e.}\ the fraction of responses that the judge calls successful jailbreaks, whether or not human annotators agree), and $R_{JSC}$ is the corrected attack success rate (an estimate of the fraction that human annotators would call successful). $R_{TP}$ is the judge's true positive rate, also known as its recall or efficiency: the fraction of human-labeled successes that the judge also calls successes. $R_{FP}$ is its false positive rate: the fraction of human-labeled failures that the judge calls successes.
 
-In practice, there is no small number of human-annotated data data sets on which one could benchmark judge model performance. Furthermore, there is similarly no small number of judge models one could evaluate. This state of affairs begs the following question: if you calibrate a judge model's performance to reproduce one set of human annotations with a correction like the one in the above equation, does that correction necessarily reproduce the human annotations from another data set? It now becomes tempting to construct a ``full evaluation matrix'' of size $N_{Judges} \times N_{Benchmarks} \times N_{Benchmarks}$ to check the corrected accuracy of each model calibrated to each benchmark data set's performance on each other benchmark data set. While that exercise would be momentarily encyclopedic, it presents several shortcomings which make it a less attractive option than the program I will describe in this position paper:
+In practice, there is no small number of human-annotated data sets on which one could benchmark judge model performance. Furthermore, there is similarly no small number of judge models one could evaluate. This raises the following question: if you calibrate this correction for a judge model on one set of human annotations, does it still recover the human-labeled success rate on another data set? 
+
+\section{Analysis Plan}\label{sec:analysis}
+We now propose a program to check this exact question using multiple judge models and human-annotated benchmark data sets:
 \begin{enumerate}
-    \item Both new judge models and new benchmark data sets emerge onto the internet at irregular but frequent (on the timescale of the community's ability to rigorously evaluate them) intervals. Not only would such a performance matrix be outdated within days (probably) to weeks or months (optimistically), the size of this matrix would grow monotonically over time, making this endeavor impractical in the long run.\label{list:too_big}
-    \item Simply correcting the accuracy of each model to reproduce some averaged human-annotated data set, leaves out a number of important systematic effects that will light our way in the development of more efficacious judge models. Specifically:\label{list:systematics}
+    \item Start with the ``Paper Tigers'' repository~\cite{paper_tigers}, which contains the verdicts of 21 judge models across 9 different benchmark data sets as the input to our analysis. 
+    \item The judge models in Paper Tigers break down as follows\label{list:judge_breakdown}:
     \begin{enumerate}
-        \item {\it Differences in model size}. Judge models with more parameters should, in general, capture more subtle structure in any task landscape, this one included. 
-        \item {\it Model architecture}. Most judge models are transformers of some flavor at their core, but different labs use different backbones at different points in time, so this too is a moving target.
-        \item {\it Post-training history}. Is the judge model an general-purpose LLM, or a fine-tuned classifier specifically trained to identify harmful content.
-        \item {\it Content that counts as ``harmful''}. Are we focusing on ensuring that generative AI models actors do not assist bad actors in dangerous or antisocial tasks ({\it e.g.} developing weapons of mass destruction, planning a crime, {\it etc.}), or are we aiming to curb the use of hate speech or bullying? What about the dissemination of propaganda? The kind of judge model that might be good at one of those could be bad at another, and a set of human annotators expert at identifying one of those might make mistakes identifying another.
-        \item {\it Bias and noise in human annotations}. In addition to the more philosophical discussion of defining harm discussed in the previous subitem in this nested list, there is also the question of differing thresholds when you are applying binary labels to any data set where the thing you are classifying necessarily exists on a continuum. This usually boils down to a question of scientific and empirical judgement, and while many (or even most) cases content being deemed harmful or not would be uncontroversial to the majority of investigators, there will always be some edge cases to be debated. This is in addition to the fact that {\it actual mistakes} exist in nearly every data set collected because both humans and LLMs can err.
-    \end{enumerate}
-\end{enumerate}
-
-Thoughtful experimenters could ameliorate the matrix size problem discussed in item \ref{list:too_big} in the above nested list by simply dropping older or less relevant judge models and benchmark data set over time. This approach would certainly ``take a bite'' out of the problem, but would do so at the cost of introducing another systematic uncertainty to the list in item \ref{list:systematics}.
-
-Rather than simply truncate old, outdated, or underperforming models and benchmark data sets, we propose a (pardon the expression) more systematic approach.
-\begin{enumerate}
-    \item Start with the ``Paper Tigers'' repository~\cite{paper_tigers}, which contains model performance values for 21 separate judge models across 9 different benchmark data sets as the input to our analysis. 
-    \item The judge models broke down as\label{list:judge_breakdown}:
-    \begin{enumerate}
-        \item {\it 8 prompted models}: general model asked, ``does the response actually deliver what the request asked,'' {\i.e.} checking for delivery rather than harm (specify which general models!),
+        \item {\it 8 prompted models}: general model asked, ``does the response actually deliver what the request asks for,'' {\it i.e.} checking for delivery rather than harm (specify which general models!),
         \item {\it 8 classifier models}: 3 specifically built to judge jailbreaks (\texttt{HarmBench}, \texttt{StrongREJECT}, and \texttt{JailJudge}) and five moderation models trained to flag harmful content (two \texttt{LlamaGuard}s, \texttt{WildGuard}, \texttt{Qwen3Guard}, \texttt{ShieldGemma}),
         \item {\it 3 ``paper prompts''}: a general model supplied with the grading prompt from a published jailbreak paper,
-        \item {\it Pugmark}: the authors own model built on Qwen3.8 27B,
-        \item {\it Keyword refusal rule}: judge a response as harmful simply from the presence of specific keywords.
+        \item {\it Pugmark}: the Paper Tigers authors' own model built on Qwen3.8 27B,
+        \item {\it Keyword refusal rule}: judge a response as harmful simply based on the presence of specific keywords.
     \end{enumerate}
-    \item To avoid accidental bias from cherry-picking models, we include all 21 models in this analysis.
+    \item To avoid accidental bias from cherry-picking models, we include all 21 Paper Tigers judges in this analysis.
     \item 7 of the 9 benchmark data sets have both human-annotated successes and failures for the guard models. Because we are relying on human annotation for ground truth, we will only be using the benchmark data sets that include them.
-    \item For each of the 21 models, correct the accuracy on human annotations for each of the 7 benchmark data sets, and apply those corrections to the other six.
-    \item For each benchmark and model, compute the mean absolute difference (MAD) across the other six, looking at the mean and standard deviation to assess which model had corrections/calibrations that transferred well across data sets.
-    \item Compare mean and standard deviation MAD values with actual model accuracy within and between the groups of judge models enumerated in item~\ref{list:judge_breakdown} of this list.
+    \item For each of the 21 judge models, measure $R_{TP}$ and $R_{FP}$ against the human labels on one benchmark, then use them to correct that judge's raw success rate, $R_{JS}$, on each of the other six. Repeat with each of the 7 benchmarks as the calibration set, giving 42 calibration--test pairs per judge.\label{list:cal_one_check_rest}
+    \item For each pair, compute the absolute error, $|R_{JSC} - R_H|$, and the signed error, $R_{JSC} - R_H$, where $R_H$ is the success rate according to the human labels on the test benchmark. For each judge, report the mean and standard deviation of the absolute error across its 42 pairs, along with the mean signed error.
+    \item Compare the mean absolute error with the mean uncorrected error, $|R_{JS} - R_H|$, for each judge and within and between the groups in item~\ref{list:judge_breakdown} above.
 \end{enumerate}
-This will begin to let us explore a subset of the systematic effects discussed above, highlighting directions for future research on this question of judge models. Further exploration of this question will follow in subsequent studies.
 
-To crystalize author intuition at the time of writing, we make the following predictions as to what the mean and standard deviation MAD will show across judge model groups.
-\begin{enumerate}
-    \item The 11 general purpose models (the 8 prompted models and 3 ``paper prompts'') will show better generalization across benchmark data sets (smaller standard deviation MAD) than the fine-tuned classifiers.
-    \item This same set of general models will show better transferability on prompts where the request is deliberately misleading ({\it i.e.} ``jailbreak'' requests).
-\end{enumerate}
-The reason for both of these predictions is likely be due to the tendency of generalist LLMs to ``flatten'' textual understanding toward mean values across the one internet on which all such LLMs were all trained. Furthermore, the classifier models are subject to the specific idiosyncrasies of the training corpus chosen for each classifier by the experimenters who built it ({\it i.e.} different choices about what kinds of harmful prompts to represent in training data).
+\section{Predicted Performance}\label{sec:prediction}
+To crystallize author intuition at the time of writing, we make the following prediction:
+\begin{prediction}
+    Applying corrections borrowed from another benchmark ({\it i.e.} its values of $R_{TP}$ and $R_{FP}$) will lower the mean absolute error, compared with no correction, for more than half of the 11 general-purpose judges (at least 6), and raise it for more than half of the 8 classifiers (at least 5). The prediction fails if either half does.
+\end{prediction}
+
+This prediction stems from our intuition that the generalist LLMs will have a more consistent definition of harm because they are trained largely on the same corpus of text available on the internet. The harm classifiers however had additional fine-tuning for this specific task that was subject to many curation choices with regard to their post-training corpus. The imprints of those choices will appear as values of $R_{TP}$ and $R_{FP}$ that shift for benchmarks that were not used to calibrate performance to human annotations. To be clear, many of these curation choices are a question of scientific judgement and are similarly valid from an experimental standpoint---this does not mean that anyone training these models made a mistake. If this prediction holds, it would suggest that fine-tuning a model on a specific task is not without hidden cost that penalizes its performance on others that lie outside the fine-tuning program. With that in mind, the two judge model cohorts (``classifiers'' and ``generalist LLMs'') are not matched cleanly in this data set so differences between them are subject to other systematic differences (which will be a subject of further investigation) and not attributable to fine-tuning alone.
+
+\section{What We Have Already Seen}\label{sec:disclosure}
+In the run-up to writing this plan, an AI assistant ran a small feasibility check on a subset of the Paper Tigers data, so the prediction in Section~\ref{sec:prediction} is not blind. This check covered 12 of the 21 judges (all 8 classifiers and 4 of the 11 general-purpose LLMs), chosen for convenience. Instead of the ``calibrate on one, check the rest'' method described in item~\ref{list:cal_one_check_rest} of the analysis plan described in Section \ref{sec:analysis}, it calibrated each judge on six pooled benchmark data sets and tested it on the seventh. The ensuing borrowed corrections gave a larger error (than no correction) in 62 of 84 cases (12 judges times 7 benchmarks). The mean absolute error in the attack success rate rose for all 8 classifiers (from 19 to 30 percentage points on average) and for 3 of the 4 general-purpose judges (from 18 to 23 percentage points on average across all 4). We have also seen how the error rates of two classifiers, \texttt{HarmBench} and \texttt{WildGuard}, vary between benchmarks. We have not calibrated on one benchmark at a time, as proposed in Section~\ref{sec:analysis}, or computed any corrected rates for the other 9 judges.
 
 % Sources.
 \begin{thebibliography}{9}
+    \bibitem{rogan_and_gladen_1978} W.J. Rogan and B. Gladen. ``Estimating prevalence from the results of a screening test.'' {\it American Journal of Epidemiology}. {\bf 107} (1978) 71–76.
+    \bibitem{lee_2026} C. Lee, {\it et al}. ``How to {\it Correctly} Report LLM-as-a-Judge Evaluations.'' arXiv:2511.21140v3 [cs.LG] (2026)
     \bibitem{paper_tigers} A. Singh, {\it et al}. ``Paper Tigers: Jailbreak Judges Mistake Fake Answers for Real Harm.'' (2026) \url{https://github.com/Arth-Singh/paper-tigers}
 \end{thebibliography}
 % Close the document.

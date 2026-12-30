@@ -1,0 +1,1 @@
+AI judges decide whether jailbreak attacks on language models worked, but they make mistakes. This project tests whether an error correction calibrated on one human-labeled benchmark still works on another, using 21 judges and 7 benchmarks. Analysis plan published before the main run.

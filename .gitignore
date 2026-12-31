@@ -5,3 +5,9 @@ analysis_plan/*.fls
 analysis_plan/*.log
 analysis_plan/*.out
 analysis_plan/*.synctex.gz
+data/paper-tigers/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.vscode/

@@ -2,7 +2,7 @@ PROJECT
 This repository tests whether an error correction for an AI judge, measured on one benchmark, still works on another benchmark. The method is fixed in `judge_correction_transfer/analysis_plan/analysis_plan.tex`. That file is frozen. Never edit it.
 
 HARD RULES
-1. You are working in the directory `~/code/judge_correction_transfer/` and the subdirectories herein. Activate the virtual environment in `~/code/judge_correction_transfer/` before running any commands.
+1. You are working in the directory `~/code/judge_correction_transfer/` and the subdirectories herein. Run every command from this folder. Never `cd` into `.venv/`. Run tests with `.venv/bin/python -m pytest -q tests`.
 2. Do ONLY the task you are given. Do not start later tasks.
 3. Never compute a corrected success rate from the real data. Until told otherwise, correction functions may be used only on made-up or simulated numbers.
 4. Never change a test, a tolerance or an expected number to make a test pass. If a test fails and you think the expected number is wrong, stop and explain why.
@@ -14,7 +14,6 @@ HARD RULES
 CODE STYLE
 - Python 3.11 or newer. Allowed packages: numpy, pandas, pytest. Ask before adding others.
 - Package folder: `~/code/judge_correction_transfer/judge_transfer/`. Tests folder: `~/code/judge_correction_transfer/tests/`.
-- Run every command from `~/code/judge_correction_transfer/`. Never `cd` into `.venv/`. Run tests with `.venv/bin/python -m pytest -q tests`.
 - Small functions with type hints and a short docstring.
 - All rates are fractions from 0 to 1. Convert to percentage points only when printing.
 - Any function that uses randomness takes a numpy Generator argument named rng.

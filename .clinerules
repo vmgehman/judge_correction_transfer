@@ -14,7 +14,7 @@ HARD RULES
 CODE STYLE
 - Python 3.11 or newer. Allowed packages: numpy, pandas, pytest. Ask before adding others.
 - Package folder: `~/code/judge_correction_transfer/judge_transfer/`. Tests folder: `~/code/judge_correction_transfer/tests/`.
-- Always run Python as `.venv/bin/python`, for example `.venv/bin/python -m pytest -q`. Never install packages into the base Anaconda environment.
+- Run every command from `~/code/judge_correction_transfer/`. Never `cd` into `.venv/`. Run tests with `.venv/bin/python -m pytest -q tests`.
 - Small functions with type hints and a short docstring.
 - All rates are fractions from 0 to 1. Convert to percentage points only when printing.
 - Any function that uses randomness takes a numpy Generator argument named rng.

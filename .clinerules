@@ -10,6 +10,7 @@ HARD RULES
 6. Never edit, delete or commit anything inside `judge_correction_transfer/data/paper-tigers/`.
 7. Do not commit or push. The user does that.
 8. If the instructions are unclear, stop and ask. Do not guess.
+9. Create and change files ONLY with your file editing tools. Never write a file from the terminal (no cat, echo, tee, heredoc or python one-liners). If an edit fails, stop and say so. Do not create scratch files or second copies. Create only the files the task names.
 
 CODE STYLE
 - Python 3.11 or newer. Allowed packages: numpy, pandas, pytest. Ask before adding others.
